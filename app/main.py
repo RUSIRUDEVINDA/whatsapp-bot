@@ -18,6 +18,7 @@ from .inventory import InventoryError
 from .orders import Orders
 from .sample_data import write_all
 from .sellers import UNKNOWN_SELLER_REPLY, Registry, registry_from_env
+from .sheet_sync import sync_order
 from .voice import Voice
 
 log = logging.getLogger("app")
@@ -134,6 +135,7 @@ async def answer(request: Request, tasks: BackgroundTasks) -> JSONResponse:
         if order and not test:
             order["phone_number_id"] = pnid
             state.orders.save()
+            tasks.add_task(sync_order, order, "placed")
             tasks.add_task(_alert_owner, state.voice, pnid, order, False)
         return JSONResponse(out)
     except Exception:  # never leave the caller without something to send
@@ -173,5 +175,6 @@ async def payhere_notify(request: Request, tasks: BackgroundTasks) -> JSONRespon
         return JSONResponse({"detail": "invalid body"}, status_code=422)
     order = request.app.state.orders.confirm_payment(data)
     if order:
+        tasks.add_task(sync_order, order, "paid")
         tasks.add_task(_payment_messages, request.app.state.voice, order)
     return JSONResponse({"ok": True, "paid": bool(order)})

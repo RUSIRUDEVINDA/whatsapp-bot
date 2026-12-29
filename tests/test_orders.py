@@ -127,3 +127,9 @@ def test_owner_is_alerted_only_for_real_orders(client, test_run, alerts):
     for text in ("order teddy bear", "1", "Nimal, 12 Temple Road", "yes"):
         say(client, text=text, test=test_run)
     assert len(main.app.state.voice.sent) == alerts
+
+
+def test_sheet_is_not_called_until_configured(monkeypatch):
+    from app.sheet_sync import sync_order
+    monkeypatch.delenv("SHEET_WEBHOOK_URL", raising=False)
+    assert sync_order({"id": "OD1", "seller_id": "toy"}, "placed") is False

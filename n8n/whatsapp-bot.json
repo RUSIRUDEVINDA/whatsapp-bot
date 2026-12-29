@@ -1,7 +1,6 @@
 {
   "id": "waSmartBot000001",
   "name": "WhatsApp Smart Bot",
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "timezone": "Asia/Colombo"
@@ -271,19 +270,6 @@
       }
     },
     {
-      "id": "a1000000-0000-4000-8000-000000000013",
-      "name": "From WhatsApp (live link)",
-      "type": "n8n-nodes-base.executeWorkflowTrigger",
-      "typeVersion": 1.1,
-      "position": [
-        0,
-        200
-      ],
-      "parameters": {
-        "inputSource": "passthrough"
-      }
-    },
-    {
       "id": "a1000000-0000-4000-8000-000000000021",
       "name": "Voice reply?",
       "type": "n8n-nodes-base.if",
@@ -343,6 +329,82 @@
         }
       },
       "disabled": true
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "WhatsApp Trigger",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "disabled": true,
+      "webhookId": "a1000000-0000-4000-8000-0000000000bb",
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "waTriggerCred001",
+          "name": "WhatsApp app (Meta)"
+        }
+      }
+    },
+    {
+      "id": "c1000000-0000-4000-8000-000000000001",
+      "name": "PayHere notify",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        620
+      ],
+      "webhookId": "c1000000-0000-4000-8000-0000000000aa",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "payhere-notify",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "c1000000-0000-4000-8000-000000000002",
+      "name": "Tell the bot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        620
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/payhere/notify",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000031",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        800
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 130,
+        "content": "**To test, execute only from *Run sample*.** Executing from *WhatsApp Trigger* removes the live link at Meta and the shop stops replying."
+      }
     }
   ],
   "connections": {
@@ -452,17 +514,6 @@
         ]
       ]
     },
-    "From WhatsApp (live link)": {
-      "main": [
-        [
-          {
-            "node": "Settings",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Send WhatsApp reply": {
       "main": [
         [
@@ -485,6 +536,29 @@
         ],
         []
       ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PayHere notify": {
+      "main": [
+        [
+          {
+            "node": "Tell the bot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
-  }
+  },
+  "active": false
 }

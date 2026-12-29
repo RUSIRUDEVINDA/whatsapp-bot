@@ -83,12 +83,12 @@ n8n 2.x, its own Node 24 and all its data live in `D:\n8n`. Workflow: `n8n/whats
 To try it in the editor, click *Execute workflow* (from *Run sample*) and open the *Reply* node.
 
 *Test message* (`POST /webhook/whatsapp-test`, same `X-API-Key` header, body = a Meta webhook payload) runs the whole
-flow and returns the reply without sending anything. Real messages enter through a second workflow, `n8n/whatsapp-live-link.json`
-(WhatsApp Trigger → this workflow). Add credentials to its trigger and to *Send WhatsApp reply*, enable both nodes, and
-publish both workflows. Never click *Execute* in the live link: a failed test run deletes the webhook at Meta and the
-shop goes silent; unpublish and publish it again to restore the link. `N8N_PUBLIC_URL` in `.env` is the public address
-and `n8n\start-tunnel.ps1` opens it with ngrok (only Meta's webhook path is reachable from outside).
-To move to n8n Cloud, import both JSON files,
+flow and returns the reply without sending anything. Everything is in that one workflow: WhatsApp, test triggers and the PayHere notification. Add credentials to *WhatsApp Trigger*,
+*Send WhatsApp reply* and *Send voice reply*, enable them and publish. **Execute only from *Run sample*:** a failed run
+from *WhatsApp Trigger* deletes the webhook at Meta and the shop goes silent; unpublish and publish to restore it.
+`N8N_PUBLIC_URL` in `.env` is the public address and `n8n\start-tunnel.ps1` opens it with ngrok (only Meta's and
+PayHere's webhook paths are reachable from outside).
+To move to n8n Cloud, import the same JSON,
 re-enter the credentials and point `botUrl` at the hosted bot (the cloud cannot reach this PC's `127.0.0.1`).
 
 ## Voice, orders and payment
@@ -96,6 +96,6 @@ re-enter the credentials and point `botUrl` at the hosted bot (the cloud cannot 
 - A voice note is transcribed (ElevenLabs), answered as usual, and replied to with text plus a voice note.
 - "order <item>" starts an order: quantity, address, YES. Orders are kept in `data/orders.json`.
 - Payment uses the PayHere **sandbox**; open the `localhost:8000/pay/...` link on this PC. PayHere reports back through
-  `n8n/payhere-notify.json`.
+  the *PayHere notify* node.
 - `OWNER_WHATSAPP_NUMBER` gets a text and voice note for new and paid orders. It must have messaged the shop number in
   the last 24 hours.

@@ -72,7 +72,7 @@
         100
       ],
       "parameters": {
-        "jsCode": "// One item per incoming text message. Drops delivery statuses, images, etc.\n// allowedNumbers: comma-separated test numbers; empty means everyone.\nconst out = [];\nfor (const { json } of $input.all()) {\n  const allowed = String(json.allowedNumbers || '').split(',').map(s => s.trim()).filter(Boolean);\n  // The test webhook gets Meta's full envelope; the WhatsApp Trigger gives the inner value.\n  const values = json.body?.entry\n    ? json.body.entry.flatMap(e => (e.changes || []).map(c => c.value))\n    : [json];\n  for (const v of values) {\n    for (const m of v?.messages || []) {\n      const text = String(m.text?.body || '').trim().slice(0, 500);\n      if (m.type !== 'text' || !text) continue;\n      if (!json.body?.entry && allowed.length && !allowed.includes(m.from)) continue; // test runs send nothing\n      out.push({ json: {\n        botUrl: json.botUrl, test: Boolean(json.body?.entry), messageId: m.id,\n        phone_number_id: v.metadata.phone_number_id, from: m.from, text,\n      } });\n    }\n  }\n}\nreturn out;"
+        "jsCode": "// One item per incoming text message. Drops delivery statuses, images, etc. Keeps text and voice notes.\n// allowedNumbers: comma-separated test numbers; empty means everyone.\nconst out = [];\nfor (const { json } of $input.all()) {\n  const allowed = String(json.allowedNumbers || '').split(',').map(s => s.trim()).filter(Boolean);\n  // The test webhook gets Meta's full envelope; the WhatsApp Trigger gives the inner value.\n  const values = json.body?.entry\n    ? json.body.entry.flatMap(e => (e.changes || []).map(c => c.value))\n    : [json];\n  for (const v of values) {\n    for (const m of v?.messages || []) {\n      const text = String(m.text?.body || '').trim().slice(0, 500);\n      const audio_id = m.type === 'audio' ? String(m.audio?.id || '') : '';\n      if (!audio_id && (m.type !== 'text' || !text)) continue;\n      if (!json.body?.entry && allowed.length && !allowed.includes(m.from)) continue; // test runs send nothing\n      out.push({ json: {\n        botUrl: json.botUrl, test: Boolean(json.body?.entry), messageId: m.id,\n        phone_number_id: v.metadata.phone_number_id, from: m.from, text, audio_id,\n      } });\n    }\n  }\n}\nreturn out;"
       }
     },
     {
@@ -100,7 +100,7 @@
         880,
         100
       ],
-      "retryOnFail": true,
+      "retryOnFail": false,
       "maxTries": 2,
       "waitBetweenTries": 1000,
       "onError": "continueRegularOutput",
@@ -111,9 +111,9 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ phone_number_id: $json.phone_number_id, from: $json.from, text: $json.text }) }}",
+        "jsonBody": "={{ JSON.stringify({ phone_number_id: $json.phone_number_id, from: $json.from, text: $json.text, audio_id: $json.audio_id, test: $json.test }) }}",
         "options": {
-          "timeout": 30000
+          "timeout": 90000
         }
       },
       "credentials": {
@@ -164,6 +164,12 @@
               "name": "test",
               "type": "boolean",
               "value": "={{ $('Skip repeats').item.json.test }}"
+            },
+            {
+              "id": "r6",
+              "name": "audio_id",
+              "type": "string",
+              "value": "={{ $json.audio_id || '' }}"
             }
           ]
         },
@@ -276,6 +282,67 @@
       "parameters": {
         "inputSource": "passthrough"
       }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000021",
+      "name": "Voice reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1780,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "v1",
+              "leftValue": "={{ $('Reply').item.json.audio_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000022",
+      "name": "Send voice reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2020,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v23.0/{{ $('Reply').item.json.phone_number_id }}/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Reply').item.json.to, type: 'audio', audio: { id: $('Reply').item.json.audio_id, voice: true } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "whatsAppApi": {
+          "id": "waSendCred000001",
+          "name": "WhatsApp token (Meta)"
+        }
+      },
+      "disabled": true
     }
   ],
   "connections": {
@@ -394,6 +461,29 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "Send WhatsApp reply": {
+      "main": [
+        [
+          {
+            "node": "Voice reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voice reply?": {
+      "main": [
+        [
+          {
+            "node": "Send voice reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   }

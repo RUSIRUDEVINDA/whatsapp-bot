@@ -90,3 +90,12 @@ shop goes silent; unpublish and publish it again to restore the link. `N8N_PUBLI
 and `n8n\start-tunnel.ps1` opens it with ngrok (only Meta's webhook path is reachable from outside).
 To move to n8n Cloud, import both JSON files,
 re-enter the credentials and point `botUrl` at the hosted bot (the cloud cannot reach this PC's `127.0.0.1`).
+
+## Voice, orders and payment
+
+- A voice note is transcribed (ElevenLabs), answered as usual, and replied to with text plus a voice note.
+- "order <item>" starts an order: quantity, address, YES. Orders are kept in `data/orders.json`.
+- Payment uses the PayHere **sandbox**; open the `localhost:8000/pay/...` link on this PC. PayHere reports back through
+  `n8n/payhere-notify.json`.
+- `OWNER_WHATSAPP_NUMBER` gets a text and voice note for new and paid orders. It must have messaged the shop number in
+  the last 24 hours.

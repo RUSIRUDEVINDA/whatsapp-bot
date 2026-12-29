@@ -1,7 +1,7 @@
-# Only Meta's WhatsApp webhook is reachable from the internet; the n8n editor, API and test webhook are not.
+# Only Meta's WhatsApp webhook and PayHere's payment notification are reachable from the internet; the n8n editor, API and test webhook are not.
 on_http_request:
   - expressions:
-      - "!req.url.path.matches('^/webhook/[0-9a-f-]+/webhook$')"
+      - "!req.url.path.matches('^/webhook/([0-9a-f-]+/webhook|payhere-notify)$')"
     actions:
       - type: deny
         config:

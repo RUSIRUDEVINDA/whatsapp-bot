@@ -2,3 +2,5 @@
 .venv/
 __pycache__/
 *.xlsx
+data/
+.pytest_cache/

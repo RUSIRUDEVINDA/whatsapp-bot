@@ -1,0 +1,18 @@
+# One entry per shop. phone_number_id is the WhatsApp Cloud API phone number ID that receives the
+# customer's message. A placeholder like TOY_PNID is replaced by the env var of the same name, if set.
+# file is relative to DATA_DIR (default: data/). sheet names an env var holding a Google Sheet link; if that is
+# set, the shop reads the Google Sheet instead of file.
+sellers:
+  - seller_id: toy
+    name: Happy Toys
+    phone_number_id: META_PHONE_NUMBER_ID
+    file: toy_shop.xlsx
+    sheet: TOY_SHEET
+  - seller_id: gift
+    name: Gift Corner
+    phone_number_id: GIFT_PNID
+    file: gift_shop.xlsx
+  - seller_id: clothing
+    name: Style Point
+    phone_number_id: CLOTHING_PNID
+    file: clothing_shop.xlsx

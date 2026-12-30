@@ -16,20 +16,27 @@ class OpenAICompatLLM:
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
+        self.extra: dict = {"temperature": 0.2, "max_tokens": 300}
+        if ".nvidia.com" in base_url:  # reasoning models otherwise spend all of max_tokens thinking: empty reply
+            self.extra["chat_template_kwargs"] = {"enable_thinking": False}
+        elif "api.openai.com" in base_url:  # GPT-5+ rejects max_tokens/temperature; the limit includes thinking
+            self.extra = {"max_completion_tokens": 2000}
 
     @classmethod
     def from_env(cls) -> "OpenAICompatLLM":
-        try:
-            return cls(os.environ["LLM_BASE_URL"], os.environ["LLM_API_KEY"], os.environ["LLM_MODEL"])
-        except KeyError as e:
-            raise RuntimeError(f"Missing env var {e.args[0]}") from None
+        """LLM_BASE_URL/LLM_API_KEY/LLM_MODEL; an unset one falls back to its NVIDIA_* counterpart."""
+        def get(name: str) -> str:
+            value = os.environ.get(f"LLM_{name}") or os.environ.get(f"NVIDIA_{name}")
+            if not value:
+                raise RuntimeError(f"Missing env var LLM_{name} (or NVIDIA_{name})")
+            return value
+        return cls(get("BASE_URL"), get("API_KEY"), get("MODEL"))
 
     def __call__(self, system: str, user: str) -> str:
         body = json.dumps({
             "model": self.model,
-            "temperature": 0.2,
-            "max_tokens": 300,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            **self.extra,
         }).encode()
         req = urllib.request.Request(
             self.url, data=body,

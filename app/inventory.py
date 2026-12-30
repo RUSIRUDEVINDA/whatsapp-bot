@@ -1,14 +1,19 @@
 """Excel inventory loader with an mtime-based cache."""
 from __future__ import annotations
 
+import io
 import logging
 import re
+import time
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO, Callable
 
 from openpyxl import load_workbook
 
 log = logging.getLogger(__name__)
+MAX_SHEET_BYTES = 5_000_000
 
 
 class InventoryError(Exception):
@@ -94,7 +99,7 @@ def _sheet(wb, name: str):
     return None
 
 
-def load_inventory(path: Path) -> Inventory:
+def load_inventory(path: Path | BinaryIO) -> Inventory:
     wb = load_workbook(path, read_only=True, data_only=True)
     try:
         ws = _sheet(wb, "inventory")
@@ -171,4 +176,48 @@ class InventoryStore:
                 if self._inv is None:
                     raise
             self._sig = sig
+        return self._inv
+
+
+def sheet_id(ref: str) -> str:
+    """Accept a Google Sheet ID or its full link."""
+    m = re.search(r"/spreadsheets/d/([\w-]+)", ref)
+    found = m.group(1) if m else ref.strip()
+    if not re.fullmatch(r"[\w-]{20,}", found):
+        raise ValueError("not a Google Sheet ID or link")
+    return found
+
+
+def fetch_sheet(sid: str) -> bytes:
+    """Download a link-shared Google Sheet as xlsx."""
+    url = f"https://docs.google.com/spreadsheets/d/{sid}/export?format=xlsx"
+    with urllib.request.urlopen(url, timeout=10) as resp:
+        data = resp.read(MAX_SHEET_BYTES + 1)
+    if len(data) > MAX_SHEET_BYTES:
+        raise InventoryError("Google Sheet is too large")
+    if not data.startswith(b"PK"):  # Google answers with a sign-in page when the sheet is private
+        raise InventoryError("Google Sheet is not shared as 'Anyone with the link: Viewer'")
+    return data
+
+
+class SheetStore:
+    """Google Sheet source: refreshed at most every ttl seconds; keeps the last good copy on failure."""
+
+    def __init__(self, ref: str, ttl: float = 60.0, fetch: Callable[[str], bytes] = fetch_sheet,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self.sid, self.ttl, self.fetch, self.clock = sheet_id(ref), ttl, fetch, clock
+        self._inv: Inventory | None = None
+        self._checked = 0.0
+
+    def get(self) -> Inventory:
+        if self._inv is not None and self.clock() - self._checked < self.ttl:
+            return self._inv
+        try:
+            self._inv = load_inventory(io.BytesIO(self.fetch(self.sid)))
+        except Exception as e:
+            reason = str(e) if isinstance(e, InventoryError) else type(e).__name__
+            if self._inv is None:
+                raise InventoryError(f"Google Sheet unavailable: {reason}") from e
+            log.error("Google Sheet refresh failed, serving last good copy: %s", reason)
+        self._checked = self.clock()
         return self._inv

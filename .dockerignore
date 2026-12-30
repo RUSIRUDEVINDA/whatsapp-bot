@@ -1,0 +1,10 @@
+.env
+.venv/
+.git/
+data/
+tests/
+evals/
+**/__pycache__/
+.pytest_cache/
+.claude/
+*.xlsx
